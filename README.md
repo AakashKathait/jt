@@ -1,29 +1,43 @@
-# jt - local Japanese ⇄ English translator
+# jt · Japanese ⇄ English on your Mac
 
-Translates text between Japanese and English in any app on your Mac: chat, email, documents, the browser.
-Everything runs on your own Mac. Nothing is sent to the internet.
-It runs Google's `gemma4:12b-it-qat` model (Gemma 4 12B) through Ollama and uses a shared project glossary,
-so terms like 反映, ロボット and カラム always come out the same way.
+Copy a message in any app, press **Control + T** after [setting up the shortcut](#set-up-the-macos-hotkey), and paste the translation into your reply. You can also translate in a terminal.
 
-**It is a draft, not a final answer.** Before acting on a translation or sending one,
-read it once. For anything important, use `--check`.
+```bash
+jt "この変更はいつ反映されますか？"
+jt --check "Please keep the old value until Friday."
+```
 
-**User guide:** https://jt-guide.vercel.app/ (install, hotkey setup, every command, troubleshooting).
-**日本語のガイド：** https://jt-guide.vercel.app/?lang=ja
+With the default settings, Python sends text to Gemma 4 12B through Ollama on your Mac. Installation requires a download. If you change `OLLAMA_HOST`, check where it points before translating sensitive material.
+
+**Review important messages before sending.** The `--check` flag translates the result back so you can spot a missing condition, date or negation. A back-translation can repeat the same mistake.
+
+[Install](#install-macos-16-gb-ram-or-more) · [English guide](https://jt-guide.vercel.app/) · [日本語ガイド](https://jt-guide.vercel.app/?lang=ja) · [Troubleshooting](#troubleshooting)
+
+## How translation works
+
+```mermaid
+flowchart LR
+    Input["Clipboard or terminal"] --> JT["jt.py"]
+    Shared["Shared glossary"] --> JT
+    Project["Project glossary"] --> Match["Match terms in the source"]
+    Match --> JT
+    JT --> Model["Ollama on your Mac"]
+    Model --> Out["Translation"]
+    Out -.->|Optional back-translation| JT
+```
+
+- **Language direction.** jt detects the source language. For a short or mixed-language message, use `--to ja` or `--to en` to choose the output language.
+- **Technical vocabulary.** The [shared glossary](glossary.txt) covers recurring terms. The [matcher](jt.py) selects up to 25 relevant [project terms](project-glossary.txt), matching longer phrases first so “shipping address” takes precedence over “shipping”.
+- **Regression checks.** Run `jt --selftest` to check the [28 examples](tests.json) for required and forbidden wording. These checks catch known errors. They cover only part of what makes a translation accurate.
 
 ## Install (macOS, 16 GB RAM or more)
 
 1. In Terminal, download jt into `~/jt` (the hotkey expects it there) and run the setup:
    ```bash
-   git clone https://github.com/aakash392/jt.git ~/jt
+   git clone https://github.com/AakashKathait/jt.git ~/jt
    bash ~/jt/install.sh
    ```
-   The setup does everything: it installs Ollama if you don't have it (with Homebrew if you use it, otherwise the
-   official Mac app from ollama.com, about 200 MB), gives Ollama jt's memory settings (flash attention, an 8-bit KV
-   cache and a cap on Ollama's saved prompt snapshots: about 2 GB less memory, and Ollama's cache can't keep growing;
-   same speed and accuracy), starts it, downloads the model (about 7.2 GB, first time
-   only), adds a `jt` command and opens the hotkey shortcut. Running it again is safe: it skips what's already done.
-   Already set up before 7 Oct 2026? Run it again to get the memory settings; `jt --doctor` shows "Ollama setup: OK".
+   [install.sh](install.sh) installs Ollama if needed, adjusts its memory settings, starts the service and downloads `gemma4:12b-it-qat` (about 7.2 GB). It also adds the `jt` command and opens the macOS shortcut. The settings apply to Ollama, so review the script first if you use it for other models.
 2. Open a new Terminal window and run `jt --doctor`. Everything should say installed/running.
 
 ## Use it
@@ -37,7 +51,7 @@ jt                                               # interactive: paste, then pres
 
 The direction is detected automatically. Use `--to en` or `--to ja` to force it.
 
-## Hotkey: translate in any app (the main way to use jt)
+## Set up the macOS hotkey
 
 Works in any app where you can copy text, with no browser and no Terminal. The jt folder must be at `~/jt`.
 Set it up once:
@@ -155,8 +169,7 @@ limit the same way, e.g. `colima start --memory 7`.)
 
 ## Found a bad translation?
 
-Send it to Aakash: the original message and what jt gave you. The fix goes into the shared glossary or examples,
-is checked against the self-tests so nothing else gets worse, and reaches everyone with `git pull`.
+Reduce the issue to a short example with invented names and values. Include the source text, actual translation and expected meaning. Remove private messages and customer details before sharing. For a recurring error, add a case to [tests.json](tests.json) and rerun the checks below.
 
 ## Before changing the model or glossary: `jt --selftest`
 
